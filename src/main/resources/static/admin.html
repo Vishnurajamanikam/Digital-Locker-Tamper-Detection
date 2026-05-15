@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="Admin panel for managing users and documents in Digital Identity Locker.">
+    <title>Admin Panel | Digital Identity Locker</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar" id="navbar">
+        <div class="container">
+            <a href="/admin.html" class="navbar-brand">
+                <span class="brand-icon">🔐</span>
+                Digital Locker <span
+                    style="font-size:0.7rem; background:var(--accent-red); color:white; padding:2px 8px; border-radius:10px; margin-left:8px;"></span>
+            </a>
+            <button class="navbar-toggle" onclick="toggleNav()">☰</button>
+            <ul class="navbar-nav" id="navbarNav">
+                <li><a href="/admin.html" class="active"> Admin Panel</a></li>
+                <li><a href="/dashboard.html"> My Documents</a></li>
+                <li><a href="#" onclick="handleLogout()" class="btn-nav"> Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Admin Page -->
+    <div class="dashboard-page">
+        <div class="dashboard-header">
+            <div class="container">
+                <h1> Admin Panel</h1>
+                <p>Manage users, documents, and monitor tamper detection alerts.</p>
+            </div>
+        </div>
+
+        <div class="dashboard-content">
+            <div class="container">
+                <!-- Stats -->
+                <div class="stats-grid animate-fade-in">
+                    <div class="stat-card">
+<!--                        <div class="stat-icon blue">👥</div>-->
+                        <div class="stat-info">
+                            <h3 id="totalUsers">0</h3>
+                            <p>Total Users</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+<!--                        <div class="stat-icon green">📄</div>-->
+                        <div class="stat-info">
+                            <h3 id="totalDocuments">0</h3>
+                            <p>Total Documents</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+<!--                        <div class="stat-icon red">⚠️</div>-->
+                        <div class="stat-info">
+                            <h3 id="tamperedCount">0</h3>
+                            <p>Tampered Alerts</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div class="admin-tabs animate-fade-in delay-1">
+                    <button class="admin-tab active" onclick="switchTab('users')" id="tab-users"> All Users</button>
+                    <button class="admin-tab" onclick="switchTab('documents')" id="tab-documents"> All
+                        Documents</button>
+                    <button class="admin-tab" onclick="switchTab('tampered')" id="tab-tampered">⚠ Tampered</button>
+                </div>
+
+                <!-- Users Table -->
+                <div class="section-card animate-fade-in-up delay-2" id="section-users">
+                    <div class="section-card-header">
+                        <h2> Registered Users</h2>
+                    </div>
+                    <div class="section-card-body" id="usersTableContainer">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+
+                <!-- Documents Table -->
+                <div class="section-card animate-fade-in-up delay-2" id="section-documents" style="display:none;">
+                    <div class="section-card-header">
+                        <h2> All Documents</h2>
+                    </div>
+                    <div class="section-card-body" id="documentsTableContainer">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+
+                <!-- Tampered Documents -->
+                <div class="section-card animate-fade-in-up delay-2" id="section-tampered" style="display:none;">
+                    <div class="section-card-header">
+                        <h2> Tampered Documents</h2>
+                    </div>
+                    <div class="section-card-body" id="tamperedTableContainer">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        // Check admin auth on load
+        document.addEventListener('DOMContentLoaded', async () => {
+            const auth = await checkAuth();
+            if (!auth) {
+                window.location.href = '/login.html';
+                return;
+            }
+            if (auth.userRole !== 'ADMIN') {
+                showToast('error', 'Access Denied', 'Admin privileges required.');
+                setTimeout(() => window.location.href = '/dashboard.html', 2000);
+                return;
+            }
+            loadAdminData();
+        });
+
+        async function loadAdminData() {
+            loadStats();
+            loadUsers();
+            loadAllDocuments();
+            loadTamperedDocuments();
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/admin/dashboard');
+                const data = await response.json();
+                if (data.success) {
+                    document.getElementById('totalUsers').textContent = data.totalUsers;
+                    document.getElementById('totalDocuments').textContent = data.totalDocuments;
+                    document.getElementById('tamperedCount').textContent = data.tamperedDocuments;
+                }
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+
+        async function loadUsers() {
+            try {
+                const response = await fetch('/api/admin/users');
+                const data = await response.json();
+                const container = document.getElementById('usersTableContainer');
+
+                if (data.success && data.users.length > 0) {
+                    let html = `
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Joined</th>
+                                </tr>
+                            </thead>
+                            <tbody>`;
+
+                    data.users.forEach(user => {
+                        html += `
+                            <tr>
+                                <td>#${user.id}</td>
+                                <td><strong>${escapeHtml(user.name)}</strong></td>
+                                <td>${escapeHtml(user.email)}</td>
+                                <td><span class="status-badge ${user.role === 'ADMIN' ? 'tampered' : 'secure'}" style="${user.role === 'ADMIN' ? 'animation:none;' : ''}">${user.role === 'ADMIN' ? '🛡️ Admin' : '👤 User'}</span></td>
+                                <td>${formatDate(user.createdAt)}</td>
+                            </tr>`;
+                    });
+
+                    html += `</tbody></table>`;
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-icon">👥</div>
+                            <h3>No Users Found</h3>
+                        </div>`;
+                }
+            } catch (error) {
+                document.getElementById('usersTableContainer').innerHTML = '<p class="text-center text-muted" style="padding:24px;">Error loading users.</p>';
+            }
+        }
+
+        async function loadAllDocuments() {
+            try {
+                const response = await fetch('/api/admin/documents');
+                const data = await response.json();
+                const container = document.getElementById('documentsTableContainer');
+
+                if (data.success && data.documents.length > 0) {
+                    let html = `
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Document</th>
+                                    <th>User</th>
+                                    <th>Uploaded</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>`;
+
+                    data.documents.forEach(doc => {
+                        const statusClass = doc.tampered ? 'tampered' : 'secure';
+                        const statusText = doc.tampered ? '⚠️ Tampered' : '✅ Secure';
+
+                        html += `
+                            <tr>
+                                <td>
+                                    <div class="file-info">
+                                        <div class="file-icon ${doc.fileType && doc.fileType.startsWith('image') ? 'img' : 'pdf'}">
+                                            ${doc.fileType && doc.fileType.startsWith('image') ? '🖼️' : '📄'}
+                                        </div>
+                                        <div>
+                                            <div class="file-name">${escapeHtml(doc.fileName)}</div>
+                                            <div class="file-meta">${formatFileSize(doc.fileSize)}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>${escapeHtml(doc.userName || 'User #' + doc.userId)}</td>
+                                <td>${formatDate(doc.uploadDate)}</td>
+                                <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                                <td>
+                                    <div class="action-btn-group">
+                                        <button class="action-btn action-btn-view" onclick="viewAdminDocument(${doc.id})" title="View Document">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                            View
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>`;
+                    });
+
+                    html += `</tbody></table>`;
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-icon">📄</div>
+                            <h3>No Documents Found</h3>
+                        </div>`;
+                }
+            } catch (error) {
+                document.getElementById('documentsTableContainer').innerHTML = '<p class="text-center text-muted" style="padding:24px;">Error loading documents.</p>';
+            }
+        }
+
+        async function loadTamperedDocuments() {
+            try {
+                const response = await fetch('/api/admin/tampered');
+                const data = await response.json();
+                const container = document.getElementById('tamperedTableContainer');
+
+                if (data.success && data.documents.length > 0) {
+                    let html = `
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Document</th>
+                                    <th>User</th>
+                                    <th>Uploaded</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>`;
+
+                    data.documents.forEach(doc => {
+                        html += `
+                            <tr>
+                                <td><strong>📄 ${escapeHtml(doc.fileName)}</strong></td>
+                                <td>${escapeHtml(doc.userName || 'User #' + doc.userId)}</td>
+                                <td>${formatDate(doc.uploadDate)}</td>
+                                <td><span class="status-badge tampered">⚠️ TAMPERED</span></td>
+                                <td>
+                                    <div class="action-btn-group">
+                                        <button class="action-btn action-btn-view" onclick="viewAdminDocument(${doc.id})" title="View Document">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                            View
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>`;
+                    });
+
+                    html += `</tbody></table>`;
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-icon">✅</div>
+                            <h3>No Tampered Documents</h3>
+                            <p>All documents are currently secure.</p>
+                        </div>`;
+                }
+            } catch (error) {
+                document.getElementById('tamperedTableContainer').innerHTML = '<p class="text-center text-muted" style="padding:24px;">Error loading data.</p>';
+            }
+        }
+
+        // Tab switching
+        function switchTab(tab) {
+            document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+
+            document.getElementById('section-users').style.display = tab === 'users' ? 'block' : 'none';
+            document.getElementById('section-documents').style.display = tab === 'documents' ? 'block' : 'none';
+            document.getElementById('section-tampered').style.display = tab === 'tampered' ? 'block' : 'none';
+        }
+
+        // View document as admin (inline in new tab)
+        function viewAdminDocument(docId) {
+            window.open(`/api/documents/view/${docId}`, '_blank');
+        }
+
+        function toggleNav() {
+            document.getElementById('navbarNav').classList.toggle('show');
+        }
+    </script>
+
+</body>
+
+</html>

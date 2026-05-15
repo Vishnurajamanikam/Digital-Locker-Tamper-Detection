@@ -1,0 +1,31 @@
+# ===== IDE =====
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+
+# ===== Build =====
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+*.swp
+
+# ===== Java =====
+*.class
+*.log
+*.jar
+*.war
+*.ear
+
+# ===== Application =====
+uploads/
+logs/
+*.env

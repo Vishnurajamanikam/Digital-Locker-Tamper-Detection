@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="Login to your Digital Identity Locker account to access and manage your secure documents.">
+    <title>Login | Digital Identity Locker</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+    <div class="auth-page">
+        <div class="auth-card">
+            <div class="card-header">
+                <div class="brand-icon">🔐</div>
+                <h2>Welcome Back</h2>
+                <p>Login to access your secure document locker</p>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <div class="input-group">
+<!--                        <span class="input-icon">📧</span>-->
+                        <input type="email" id="email" class="form-control" placeholder="Enter your email" required>
+                    </div>
+                    <div class="form-error" id="emailError"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="input-group">
+<!--                        <span class="input-icon">🔒</span>-->
+                        <input type="password" id="password" class="form-control" placeholder="Enter your password"
+                            required>
+                    </div>
+                    <div class="form-error" id="passwordError"></div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;" id="loginBtn">
+                     Login
+                </button>
+            </form>
+
+            <div class="form-footer">
+                Don't have an account? <a href="/register.html">Register here</a>
+            </div>
+
+            <!-- Demo credentials info -->
+<!--            <div-->
+<!--                style="margin-top: 24px; padding: 16px; background: var(&#45;&#45;bg-secondary); border-radius: var(&#45;&#45;radius-md); border: 1px solid var(&#45;&#45;border-light);">-->
+<!--                <p style="font-size: 0.82rem; font-weight: 600; color: var(&#45;&#45;text-secondary); margin-bottom: 8px;">📌-->
+<!--                    Demo Credentials</p>-->
+<!--                <p style="font-size: 0.8rem; color: var(&#45;&#45;text-muted); margin-bottom: 4px;">-->
+<!--                    <strong>Admin:</strong> admin@digitallocker.com / admin123-->
+<!--                </p>-->
+<!--                <p style="font-size: 0.8rem; color: var(&#45;&#45;text-muted);">-->
+<!--                    <strong>User:</strong> Register a new account-->
+<!--                </p>-->
+<!--            </div>-->
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        async function handleLogin(e) {
+            e.preventDefault();
+            clearErrors();
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            // Validation
+            let valid = true;
+
+            if (!email) {
+                showError('email', 'Email is required');
+                valid = false;
+            }
+
+            if (!password) {
+                showError('password', 'Password is required');
+                valid = false;
+            }
+
+            if (!valid) return;
+
+            const btn = document.getElementById('loginBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner spinner-sm"></span> Logging in...';
+
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast('success', 'Welcome!', 'Login successful. Redirecting...');
+                    setTimeout(() => {
+                        if (data.userRole === 'ADMIN') {
+                            window.location.href = '/admin.html';
+                        } else {
+                            window.location.href = '/dashboard.html';
+                        }
+                    }, 1500);
+                } else {
+                    showToast('error', 'Login Failed', data.message);
+                    btn.disabled = false;
+                    btn.innerHTML = '🔑 Login';
+                }
+            } catch (error) {
+                showToast('error', 'Error', 'Network error. Please try again.');
+                btn.disabled = false;
+                btn.innerHTML = '🔑 Login';
+            }
+        }
+
+        function showError(field, message) {
+            const input = document.getElementById(field);
+            const error = document.getElementById(field + 'Error');
+            input.classList.add('error');
+            error.textContent = message;
+            error.classList.add('show');
+        }
+
+        function clearErrors() {
+            document.querySelectorAll('.form-control').forEach(el => el.classList.remove('error'));
+            document.querySelectorAll('.form-error').forEach(el => {
+                el.classList.remove('show');
+                el.textContent = '';
+            });
+        }
+    </script>
+
+</body>
+
+</html>

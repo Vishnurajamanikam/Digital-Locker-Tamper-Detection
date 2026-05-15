@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Document Viewer | Digital Identity Locker</title>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f3f4f6;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        .header {
+            background-color: #ffffff;
+            padding: 16px 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+        .header-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #111827;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-download {
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.875rem;
+            transition: background-color 0.2s;
+        }
+        .btn-download:hover {
+            background-color: #1d4ed8;
+        }
+        #document-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .loading-state, .error-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #6b7280;
+            text-align: center;
+        }
+        .spinner {
+            border: 3px solid #e5e7eb;
+            border-top: 3px solid #2563eb;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .error-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+    </style>
+    <!-- Include JSZip and docx-preview -->
+    <script src="https://unpkg.com/jszip/dist/jszip.min.js"></script>
+    <script src="https://unpkg.com/docx-preview/dist/docx-preview.min.js"></script>
+</head>
+<body>
+
+    <div class="header">
+        <div class="header-title">
+            📄 <span id="doc-title">Document Viewer</span>
+        </div>
+        <a href="#" id="download-btn" class="btn-download">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            Download
+        </a>
+    </div>
+
+    <div id="document-container">
+        <div class="loading-state" id="loading">
+            <div class="spinner"></div>
+            <p>Loading document preview...</p>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const docId = urlParams.get('id');
+            const docName = urlParams.get('name') || 'Document';
+
+            if (!docId) {
+                showError("No document ID provided.");
+                return;
+            }
+
+            document.getElementById('doc-title').textContent = docName;
+            const downloadBtn = document.getElementById('download-btn');
+            downloadBtn.href = `/api/documents/download/${docId}`;
+
+            // docx-preview does not support the older .doc binary format
+            if (docName.toLowerCase().endsWith('.doc')) {
+                showError("Preview is not available for older .doc files.<br><br>Please use the Download button above to view this file, or upload it as a .docx file.");
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/documents/view/${docId}`);
+                if (!response.ok) {
+                    throw new Error("Failed to load document. You might not have permission.");
+                }
+
+                const blob = await response.blob();
+                
+                // Hide loading
+                const container = document.getElementById('document-container');
+                container.innerHTML = ''; // Clear loading state
+                
+                // Options for docx-preview
+                const options = {
+                    className: "docx", // default className
+                    inWrapper: true, // enables rendering of wrapper around document content
+                    ignoreWidth: false, // disables rendering width of page
+                    ignoreHeight: false, // disables rendering height of page
+                    ignoreFonts: false, // disables fonts rendering
+                    breakPages: true, // enables page breaking
+                    ignoreLastRenderedPageBreak: true, // disables page breaking on lastRenderedPageBreak elements
+                    experimental: false, // enables experimental features (tab stops calculation)
+                    trimXmlDeclaration: true, // if true, xml declaration will be removed from xml string before parsing
+                    debug: false, // enables additional logging
+                };
+
+                await docx.renderAsync(blob, container, null, options);
+                
+            } catch (error) {
+                showError(error.message);
+            }
+        });
+
+        function showError(message) {
+            const container = document.getElementById('document-container');
+            container.innerHTML = `
+                <div class="error-state">
+                    <div class="error-icon">❌</div>
+                    <h3>Preview Error</h3>
+                    <p>${message}</p>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Logback Configuration for Digital Identity Locker
+    Logs activity to both CONSOLE and FILE (logs/digitallocker-activity.log)
+-->
+<configuration>
+
+    <!-- Property: Log directory -->
+    <property name="LOG_DIR" value="logs" />
+    <property name="LOG_FILE" value="${LOG_DIR}/digitallocker-activity.log" />
+
+    <!-- ==================== CONSOLE APPENDER ==================== -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ==================== ACTIVITY LOG FILE APPENDER ==================== -->
+    <!-- Rolling file appender - creates new file daily, keeps 30 days of logs -->
+    <appender name="ACTIVITY_LOG_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_FILE}</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <!-- Daily rollover with date in filename -->
+            <fileNamePattern>${LOG_DIR}/digitallocker-activity-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <!-- Keep 30 days of history -->
+            <maxHistory>30</maxHistory>
+            <!-- Total size cap of all log files -->
+            <totalSizeCap>100MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ==================== ALL APPLICATION LOG FILE ==================== -->
+    <!-- Captures everything from the application -->
+    <appender name="APP_LOG_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/digitallocker-app.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/digitallocker-app-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>15</maxHistory>
+            <totalSizeCap>50MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ==================== TAMPER DETECTION LOG FILE ==================== -->
+    <!-- Dedicated log file just for tamper detection events -->
+    <appender name="TAMPER_LOG_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/digitallocker-tamper-detection.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/digitallocker-tamper-detection-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>90</maxHistory>
+            <totalSizeCap>50MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [TAMPER-DETECTION] %-5level - %msg%n</pattern>
+        </encoder>
+        <!-- Only capture WARN and above (tamper detection warnings) -->
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>WARN</level>
+        </filter>
+    </appender>
+
+    <!-- ==================== LOGGER CONFIGURATION ==================== -->
+
+    <!-- ActivityLogService - writes to activity log file + tamper log -->
+    <logger name="com.digitallocker.service.ActivityLogService" level="DEBUG" additivity="true">
+        <appender-ref ref="ACTIVITY_LOG_FILE" />
+        <appender-ref ref="TAMPER_LOG_FILE" />
+    </logger>
+
+    <!-- All Digital Locker classes -->
+    <logger name="com.digitallocker" level="INFO" additivity="true">
+        <appender-ref ref="APP_LOG_FILE" />
+    </logger>
+
+    <!-- Spring Framework - reduced verbosity -->
+    <logger name="org.springframework" level="WARN" />
+    <logger name="org.hibernate" level="WARN" />
+
+    <!-- ==================== ROOT LOGGER ==================== -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+    </root>
+
+</configuration>
